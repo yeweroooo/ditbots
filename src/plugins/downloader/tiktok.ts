@@ -1,0 +1,118 @@
+import { format, fromUnixTime } from 'date-fns'
+import type { PluginDefinition } from '../../types/bot.js'
+
+interface TikTokData {
+   id?: string
+   audio?: string
+   videoWM?: string
+   video?: string
+   photo?: string[]
+   published?: number
+   caption?: string
+   author?: {
+      nickname?: string
+      uniqueId?: string
+   }
+   statistic?: {
+      views?: number
+      likes?: number
+      comments?: number
+      shares?: number
+      saved?: number
+   }
+   music?: {
+      title?: string
+      author?: string
+      duration?: number
+      original?: boolean
+      copyright?: boolean
+   }
+}
+
+function isTikTokUrl(rawUrl: string): boolean {
+   try {
+      const parsed = new URL(rawUrl.trim())
+      return (
+         (parsed.protocol === 'http:' || parsed.protocol === 'https:') &&
+         /(?:^|\.)(?:tiktok\.com|tt\.site)$/i.test(parsed.hostname)
+      )
+   } catch {
+      return false
+   }
+}
+
+export const run: PluginDefinition = {
+   usage: ['tiktok', 'tikmp3', 'tikwm'],
+   hidden: ['tt'],
+   use: 'link',
+   category: 'downloader',
+   async: async (m, { client, args, isPrefix, command, Utils, limitter }) => {
+      try {
+         const [url] = args
+         if (!url) return client.reply(m.chat, Utils.example(isPrefix, command, 'https://vm.tiktok.com/ZSR7c5G6y/'), m)
+         if (!isTikTokUrl(url)) return client.reply(m.chat, global.status.invalid, m)
+
+         await client.sendReact(m.chat, '🕒', m.key)
+         const old = Date.now()
+
+         const json = await Api.neoxr<TikTokData>('/tiktok', { url })
+         if (!json.status || !json.data) {
+            return client.reply(m.chat, `❌ ${json.msg || 'An error occurred while processing the data.'}`, m)
+         }
+
+         const data = json.data
+
+         if (command === 'tikmp3') {
+            if (!data.audio) return client.reply(m.chat, global.status.fail, m)
+            await client.sendFile(m.chat, data.audio, 'audio.mp3', '', m)
+            limitter()
+            return
+         }
+
+         if (command === 'tikwm') {
+            if (!data.videoWM) return client.reply(m.chat, global.status.fail, m)
+            await client.sendFile(m.chat, data.videoWM, 'video.mp4', `🍟 *Fetching* : ${Date.now() - old} ms`, m)
+            limitter()
+            return
+         }
+
+         let caption = '乂  *T I K T O K*\n\n'
+         caption += `   ◦  *ID* : ${data.id || '-'}\n`
+         caption += `   ◦  *Author* : ${data.author?.nickname || '-'} (@${data.author?.uniqueId || '-'})\n`
+         caption += `   ◦  *Views* : ${Utils.h2k(data.statistic?.views || 0)}\n`
+         caption += `   ◦  *Likes* : ${Utils.h2k(data.statistic?.likes || 0)}\n`
+         caption += `   ◦  *Comments* : ${Utils.h2k(data.statistic?.comments || 0)}\n`
+         caption += `   ◦  *Shares* : ${Utils.h2k(data.statistic?.shares || 0)}\n`
+         caption += `   ◦  *Saved* : ${Utils.h2k(data.statistic?.saved || 0)}\n`
+         caption += `   ◦  *Posted At* : ${format(fromUnixTime(data.published || 0), 'dd/MM/yyyy HH:mm:ss')}\n\n`
+         caption += '乂  *M U S I C*\n\n'
+         caption += `   ◦  *Title* : ${data.music?.title || '-'}\n`
+         caption += `   ◦  *Author* : ${data.music?.author || '-'}\n`
+         caption += `   ◦  *Duration* : ${data.music?.duration || 0} seconds\n`
+         caption += `   ◦  *Original* : ${data.music?.original ? 'Yes' : 'No'}\n`
+         caption += `   ◦  *Copyright* : ${data.music?.copyright ? 'Yes' : 'No'}\n\n`
+         caption += '乂  *C A P T I O N*\n\n'
+         caption += data.caption || '-'
+
+         if (data.video) {
+            await client.sendFile(m.chat, data.video, 'video.mp4', caption, m)
+            limitter()
+            return
+         }
+
+         if (data.photo?.length) {
+            const files = data.photo.map((photoUrl) => ({
+               url: photoUrl,
+               type: 'image'
+            }))
+            await client.sendAlbumMessage(m.chat, files, m)
+         }
+         limitter()
+      } catch (e) {
+         console.error(e)
+         await client.reply(m.chat, global.status.error, m)
+      }
+   },
+   error: false,
+   limit: true
+}

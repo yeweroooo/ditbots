@@ -1,0 +1,29 @@
+# Dependencies & build output
+node_modules/
+dist/
+
+# Secrets & local runtime config
+.env
+.env.*
+!.env.example
+config.json
+
+# Runtime state, sessions & databases
+temp/
+session/
+sessions/
+session_backup/
+data.*
+*.sqlite
+*.sqlite-*
+*.db
+*.log
+*.zip
+*.mp4
+
+# Lockfiles & OS noise
+package-lock.json
+yarn.lock
+.DS_Store
+Thumbs.db
+.idea/

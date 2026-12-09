@@ -1,0 +1,63 @@
+{
+  "name": "ditbots",
+  "version": "1.0.0",
+  "description": "TypeScript ESM WhatsApp bot built on neoxr-bot (5.0-ZAPO) and zapo-js",
+  "main": "dist/index.js",
+  "type": "module",
+  "engines": {
+    "node": ">=20.9.0"
+  },
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "start": "NODE_ENV=production MALLOC_ARENA_MAX=2 node dist/index.js",
+    "dev": "tsx src/index.ts",
+    "test": "node --import tsx --test --test-isolation=none --test-force-exit tests/**/*.test.ts"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/yeweroooo/ditbots.git"
+  },
+  "keywords": [
+    "whatsapp-bot",
+    "zapo",
+    "zapo-js",
+    "typescript",
+    "ditbots"
+  ],
+  "license": "MIT",
+  "bugs": {
+    "url": "https://github.com/yeweroooo/ditbots/issues"
+  },
+  "homepage": "https://github.com/yeweroooo/ditbots#readme",
+  "dependencies": {
+    "@neoxr/helper": "^2.3.15",
+    "@neoxr/store": "^0.0.8",
+    "@neoxr/zapo": "^1.2.20",
+    "@zapo-js/store-sqlite": "^1.2.0",
+    "better-sqlite3": "^12.1.1",
+    "bytes": "^3.1.2",
+    "cfonts": "^3.1.1",
+    "chalk": "4.1.0",
+    "cheerio": "~1.0.0-rc.5",
+    "colors": "~1.4.0",
+    "date-fns": "^4.1.0",
+    "dotenv": "^16.0.1",
+    "html-entities": "^2.6.0",
+    "node-cron": "~3.0.0",
+    "sharp": "^0.34.5",
+    "syntax-error": "~1.4.0",
+    "translate-google-api": "^1.0.4",
+    "yt-search": "^2.13.1",
+    "zapo-js": "^1.12.2"
+  },
+  "devDependencies": {
+    "@types/bytes": "^3.1.5",
+    "@types/node": "^24.0.0",
+    "@types/node-cron": "^3.0.11",
+    "@types/syntax-error": "^1.4.5",
+    "pm2": "~7.0.3",
+    "tsx": "^4.21.0",
+    "typescript": "^5.9.3"
+  }
+}
