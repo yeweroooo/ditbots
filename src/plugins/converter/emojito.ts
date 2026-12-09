@@ -1,8 +1,5 @@
+import { scrapeNotoEmojiAnimation } from '../../lib/emojito.js'
 import type { PluginDefinition } from '../../types/bot.js'
-
-interface EmojitoResponse {
-   url?: string
-}
 
 export const run: PluginDefinition = {
    usage: ['emojito'],
@@ -14,13 +11,12 @@ export const run: PluginDefinition = {
          if (!emoji) return client.reply(m.chat, Utils.example(isPrefix, command, '😳'), m)
 
          await client.sendReact(m.chat, '🕒', m.key)
-         const json = await Api.neoxr<EmojitoResponse>('/emojito', { q: emoji })
-         if (!json.status || !json.data?.url) {
-            return client.reply(m.chat, Utils.texted('bold', `❌ ${json.msg || "Can't convert emoji."}`), m)
+         const result = await scrapeNotoEmojiAnimation(emoji)
+         if (!result) {
+            return client.reply(m.chat, Utils.texted('bold', '❌ Emoji animation not found.'), m)
          }
 
-         const buffer = await Utils.fetchAsBuffer(json.data.url)
-         await client.sendSticker(m.chat, buffer, m, {
+         await client.sendSticker(m.chat, result.buffer, m, {
             packname: setting.sk_pack,
             author: setting.sk_author,
             categories: [emoji]
