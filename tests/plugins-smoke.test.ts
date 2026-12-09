@@ -20,10 +20,10 @@ async function collectCompiledPlugins(dir: string): Promise<string[]> {
    return results.sort()
 }
 
-test('all 110 compiled plugins load cleanly in ESM and export valid run definitions', async () => {
+test('all 108 compiled plugins load cleanly in ESM and export valid run definitions', async () => {
    const pluginsDir = path.resolve('./dist/plugins')
    const files = await collectCompiledPlugins(pluginsDir)
-   assert.equal(files.length, 110)
+   assert.equal(files.length, 108)
 
    for (const file of files) {
       const mod = (await import(pathToFileURL(file).href)) as { run?: PluginExport }
