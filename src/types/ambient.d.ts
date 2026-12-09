@@ -84,3 +84,51 @@ declare module 'translate-google-api' {
       options: TranslateOptions
    ): Promise<string[]>
 }
+
+declare module '@ghuts/brat' {
+   export type BratLayoutName = 'full' | 'web'
+
+   export interface BratLayoutConfig {
+      overlayWidth: number
+      overlayHeight: number
+      padding: number
+      maxFontSize: number
+      minFontSize: number
+      blur: number
+      strokeWidth: number
+      baseline: number
+      verticalAlign: 'middle' | 'top'
+      preferSingleLineRatio: number
+   }
+
+   export interface BratRenderOptions {
+      text: string
+      out?: string
+      size?: number | string
+      layout?: BratLayoutName | string
+      blur?: number | string
+   }
+
+   export interface NormalizedBratRenderOptions {
+      text: string
+      out: string
+      size: number
+      layout: BratLayoutName
+      blur: number | undefined
+   }
+
+   export interface BratRenderResult {
+      path: string
+      size: number
+      width: number
+      height: number
+      layout: BratLayoutName
+      blur: number
+      text: string
+   }
+
+   export const layouts: Readonly<Record<BratLayoutName, BratLayoutConfig>>
+   export function normalizeRenderOptions(options?: Partial<BratRenderOptions>): NormalizedBratRenderOptions
+   export function createBratSvg(options: BratRenderOptions): Promise<string>
+   export function renderBrat(options: BratRenderOptions): Promise<BratRenderResult>
+}
