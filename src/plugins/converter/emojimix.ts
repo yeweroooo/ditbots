@@ -1,8 +1,5 @@
+import { scrapeTikoluEmojimix } from '../../lib/emojimix.js'
 import type { PluginDefinition } from '../../types/bot.js'
-
-interface EmojiMixResponse {
-   url?: string
-}
 
 export const run: PluginDefinition = {
    usage: ['emojimix'],
@@ -11,7 +8,7 @@ export const run: PluginDefinition = {
    category: 'converter',
    async: async (m, { client, text, isPrefix, command, Utils, limitter, setting }) => {
       try {
-         if (!text) return client.reply(m.chat, Utils.example(isPrefix, command, '😳+😩'), m)
+         if (!text) return client.reply(m.chat, Utils.example(isPrefix, command, '🐎+🌼'), m)
 
          const [rawEmo1, rawEmo2] = text.split('+')
          const emo1 = rawEmo1?.trim()
@@ -21,12 +18,12 @@ export const run: PluginDefinition = {
          }
 
          await client.sendReact(m.chat, '🕒', m.key)
-         const json = await Api.neoxr<EmojiMixResponse>('/emoji', { q: `${emo1}_${emo2}` })
-         if (!json.status || !json.data?.url) {
+         const result = await scrapeTikoluEmojimix(emo1, emo2)
+         if (!result) {
             return client.reply(m.chat, Utils.texted('bold', "❌ Emoji can't be mixed."), m)
          }
 
-         await client.sendSticker(m.chat, json.data.url, m, {
+         await client.sendSticker(m.chat, result.buffer, m, {
             packname: setting.sk_pack,
             author: setting.sk_author,
             categories: [emo1, emo2]
