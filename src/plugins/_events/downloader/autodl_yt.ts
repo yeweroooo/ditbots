@@ -1,104 +1,88 @@
 import { sanitizeFilename } from '../../../lib/security.js'
+import { fetchSiputzxYoutubeMedia, type SiputzxYoutubeMedia } from '../../../lib/siputzx.js'
 import type { PluginDefinition } from '../../../types/bot.js'
 
-interface YoutubeMediaData {
-   url?: string
-   filename?: string
-   size?: string
-   quality?: string
-}
-
-interface YoutubeTopLevelFields {
-   title?: string
-   duration?: string
-   thumbnail?: string
+export interface AutoDlYtPluginDeps {
+   fetchMedia: (url: string, kind: 'audio' | 'video') => Promise<SiputzxYoutubeMedia | null>
 }
 
 const YOUTUBE_LINK_REGEX = /(?:youtu\.be\/|youtube\.com\/(?:watch|embed|shorts))/i
 
-export const run: PluginDefinition = {
-   regex: /^(?:https?:\/\/)?(?:www\.|m\.|music\.)?youtu\.?be(?:\.com)?\/?.*(?:watch|embed)?(?:.*v=|v\/|\/)([\w\-_]+)&?/i,
-   async: async (m, { client, body, users, setting, Config, Utils, limitter }) => {
-      try {
-         const extract = body ? Utils.generateLink(body) : null
-         if (!extract) return
+export function createAutoDlYtPlugin(deps: Partial<AutoDlYtPluginDeps> = {}): PluginDefinition {
+   const fetchMedia =
+      deps.fetchMedia ?? ((url: string, kind: 'audio' | 'video') => fetchSiputzxYoutubeMedia(url, kind))
 
-         const links = extract.filter((v) => YOUTUBE_LINK_REGEX.test(v))
-         if (!links.length) return
+   return {
+      regex: /^(?:https?:\/\/)?(?:www\.|m\.|music\.)?youtu\.?be(?:\.com)?\/?.*(?:watch|embed)?(?:.*v=|v\/|\/)([\w\-_]+)&?/i,
+      async: async (m, { client, body, users, setting, Config, Utils, limitter }) => {
+         try {
+            const extract = body ? Utils.generateLink(body) : null
+            if (!extract) return
 
-         await client.sendReact(m.chat, '🕒', m.key)
-         Utils.hitstat('ytmp4', m.sender)
+            const links = extract.filter((v) => YOUTUBE_LINK_REGEX.test(v))
+            if (!links.length) return
 
-         for (const link of links) {
-            let json = await Api.neoxr<YoutubeMediaData>('/youtube', {
-               url: link,
-               type: 'video',
-               quality: '720p'
-            })
+            await client.sendReact(m.chat, '🕒', m.key)
+            Utils.hitstat('ytmp4', m.sender)
 
-            if (!json.status) {
-               json = await Api.neoxr<YoutubeMediaData>('/youtube', {
-                  url: link,
-                  type: 'video',
-                  quality: '480p'
+            let delivered = false
+            for (const link of links) {
+               const media = await fetchMedia(link, 'video')
+               if (!media) {
+                  await client.reply(m.chat, global.status.fail, m)
+                  continue
+               }
+
+               const size = media.size || (await Utils.getSizeFromUrl(media.url).catch(() => '0 MB'))
+               let caption = '乂  *Y T - M P 4*\n\n'
+               caption += `   ◦  *Title* : ${media.title}\n`
+               caption += `   ◦  *Size* : ${size}\n`
+               caption += `   ◦  *Duration* : ${media.duration}\n`
+               caption += `   ◦  *Quality* : ${media.quality}\n\n`
+               caption += global.footer
+
+               const chSize = Utils.sizeLimit(size, users.premium ? Config.max_upload : Config.max_upload_free)
+               if (chSize.oversize) {
+                  const isOver = users.premium
+                     ? `💀 File size (${size}) exceeds the maximum limit.`
+                     : `⚠️ File size (${size}), you can only download files with a maximum size of ${Config.max_upload_free} MB and for premium users a maximum of ${Config.max_upload} MB.`
+                  await client.reply(m.chat, isOver, m)
+                  continue
+               }
+
+               const isDoc = Utils.sizeLimit(size, 99).oversize
+               const icon = setting.icon
+                  ? Utils.isUrl(setting.icon)
+                     ? setting.icon
+                     : Buffer.from(setting.icon, 'base64')
+                  : null
+
+               if (isDoc && media.thumbnail) {
+                  await client.sendMessageModify(m.chat, caption, m, {
+                     largeThumb: true,
+                     type: 'preview-link',
+                     ratio: 'landscape',
+                     thumbnail: await Utils.fetchAsBuffer(media.thumbnail).catch(() => Buffer.alloc(0)),
+                     icon
+                  })
+               }
+
+               const filename = sanitizeFilename(media.filename, 'video.mp4')
+               await client.sendFile(m.chat, media.url, filename, caption, m, {
+                  document: isDoc
                })
+               delivered = true
             }
 
-            if (!json.status) {
-               return await client.reply(m.chat, `❌ ${json.msg || 'An error occurred while processing the data.'}`, m)
-            }
-
-            const meta = json as typeof json & YoutubeTopLevelFields
-            const data = meta.data
-            if (!data?.url) {
-               return await client.reply(m.chat, global.status.fail, m)
-            }
-
-            const size = data.size || '0 MB'
-            let caption = '乂  *Y T - M P 4*\n\n'
-            caption += `   ◦  *Title* : ${meta.title || '-'}\n`
-            caption += `   ◦  *Size* : ${size}\n`
-            caption += `   ◦  *Duration* : ${meta.duration || '-'}\n`
-            caption += `   ◦  *Quality* : ${data.quality || '-'}\n\n`
-            caption += global.footer
-
-            const chSize = Utils.sizeLimit(size, users.premium ? Config.max_upload : Config.max_upload_free)
-            if (chSize.oversize) {
-               const isOver = users.premium
-                  ? `💀 File size (${size}) exceeds the maximum limit.`
-                  : `⚠️ File size (${size}), you can only download files with a maximum size of ${Config.max_upload_free} MB and for premium users a maximum of ${Config.max_upload} MB.`
-               return await client.reply(m.chat, isOver, m)
-            }
-
-            const isDoc = /gb/i.test(size) || (!/kb|b\b/i.test(size) && parseFloat(size) > 99)
-            const icon = setting.icon
-               ? Utils.isUrl(setting.icon)
-                  ? setting.icon
-                  : Buffer.from(setting.icon, 'base64')
-               : null
-
-            if (isDoc && meta.thumbnail) {
-               await client.sendMessageModify(m.chat, caption, m, {
-                  largeThumb: true,
-                  type: 'preview-link',
-                  ratio: 'landscape',
-                  thumbnail: await Utils.fetchAsBuffer(meta.thumbnail),
-                  icon
-               })
-            }
-
-            const filename = sanitizeFilename(data.filename || 'video.mp4', 'video.mp4')
-            await client.sendFile(m.chat, data.url, filename, caption, m, {
-               document: isDoc
-            })
+            if (delivered) limitter()
+         } catch (e) {
+            console.error(e)
+            await client.reply(m.chat, global.status.error, m)
          }
-
-         limitter()
-      } catch (e) {
-         console.error(e)
-         await client.reply(m.chat, global.status.error, m)
-      }
-   },
-   limit: true,
-   download: true
+      },
+      limit: true,
+      download: true
+   }
 }
+
+export const run: PluginDefinition = createAutoDlYtPlugin()

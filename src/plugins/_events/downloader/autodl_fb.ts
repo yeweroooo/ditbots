@@ -1,84 +1,58 @@
-import { short } from '@neoxr/helper'
+import {
+   deliverFacebookMedia,
+   isFacebookUrl,
+   replyFacebookError,
+   type FacebookPluginDeps
+} from '../../downloader/facebook.js'
 import type { PluginDefinition } from '../../../types/bot.js'
 
-interface FbMediaItem {
-   quality?: string
-   response?: number | string
-   url: string
-   type?: string
+const FB_REGEX = /(?:facebook\.com|fb\.watch|fb\.com)/i
+const MAX_AUTODL_LINKS = 3
+
+function extractFacebookLinks(rawLinks: readonly string[]): string[] {
+   const seen = new Set<string>()
+   const links: string[] = []
+
+   for (const raw of rawLinks) {
+      const trimmed = raw.trim()
+      if (!isFacebookUrl(trimmed) || seen.has(trimmed)) continue
+      seen.add(trimmed)
+      links.push(trimmed)
+      if (links.length >= MAX_AUTODL_LINKS) break
+   }
+
+   return links
 }
 
-type FbApiData = FbMediaItem[] | { media?: FbMediaItem[] }
-
-const FB_REGEX = /(facebook\.com|fb\.watch)/i
-
-export const run: PluginDefinition = {
-   regex: FB_REGEX,
-   async: async (m, { client, body, users, Config, Utils, limitter }) => {
-      try {
+export function createAutoDlFbPlugin(deps: Partial<FacebookPluginDeps> = {}): PluginDefinition {
+   return {
+      regex: FB_REGEX,
+      async: async (m, { client, body, users, Config, Utils, limitter }) => {
          const extract = body ? Utils.generateLink(body) : null
          if (!extract) return
 
-         const links = extract.filter((v) => FB_REGEX.test(v))
+         const links = extractFacebookLinks(extract)
          if (!links.length) return
 
-         await client.sendReact(m.chat, '🕒', m.key)
-         Utils.hitstat('fb', m.sender)
+         let deliveredAny = false
+         try {
+            await client.sendReact(m.chat, '🕒', m.key)
+            Utils.hitstat('fb', m.sender)
 
-         for (const link of links) {
-            const json = await Api.neoxr<FbApiData>('/fb', {
-               url: Utils.ttFixed ? Utils.ttFixed(link) : link
-            })
-            if (!json.status) {
-               return await client.reply(m.chat, `❌ ${json.msg || 'An error occurred while processing the data.'}`, m)
-            }
-
-            let result: FbMediaItem | undefined
-            if (Array.isArray(json.data)) {
-               result =
-                  json.data.find((v) => v.quality === 'HD' && Number(v.response) === 200) ||
-                  json.data.find((v) => v.quality === 'SD' && Number(v.response) === 200)
-            } else {
-               const medias = json.data?.media ?? []
-               if (medias.length > 1) {
-                  await client.sendAlbumMessage(
-                     m.chat,
-                     medias.map((v) => ({ url: v.url, type: v.type })),
-                     m
-                  )
-                  continue
+            for (const link of links) {
+               if (await deliverFacebookMedia(link, m, { client, users, Config, Utils }, deps)) {
+                  deliveredAny = true
                }
-               result = medias[0]
             }
-
-            if (!result?.url) {
-               return await client.reply(m.chat, global.status.fail, m)
-            }
-
-            const size = await Utils.getSizeFromUrl(result.url)
-            const chSize = Utils.sizeLimit(size, users.premium ? Config.max_upload : Config.max_upload_free)
-
-            if (chSize.oversize) {
-               const shortRes = await short(result.url)
-               const shortUrl = shortRes.data?.url || result.url
-               const isOver = users.premium
-                  ? `💀 File size (${size}) exceeds the maximum limit, download it by yourself via this link : ${shortUrl}`
-                  : `⚠️ File size (${size}), you can only download files with a maximum size of ${Config.max_upload_free} MB and for premium users a maximum of ${Config.max_upload} MB.`
-               return await client.reply(m.chat, isOver, m)
-            }
-
-            const caption = result.quality ? `◦ *Quality* : ${result.quality}` : ''
-            await client.sendFile(m.chat, result.url, Utils.filename('mp4'), caption, m, {
-               document: parseFloat(size) > 99
-            })
+         } catch (e) {
+            await replyFacebookError(e, m, client)
+         } finally {
+            if (deliveredAny) limitter()
          }
-
-         limitter()
-      } catch (e) {
-         console.error(e)
-         await client.reply(m.chat, global.status.error, m)
-      }
-   },
-   limit: true,
-   download: true
+      },
+      limit: true,
+      download: true
+   }
 }
+
+export const run: PluginDefinition = createAutoDlFbPlugin()

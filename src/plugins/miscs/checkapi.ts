@@ -1,40 +1,39 @@
+import { fetchSiputzxStatus, type SiputzxStatusResult } from '../../lib/siputzx.js'
 import type { PluginDefinition } from '../../types/bot.js'
 
-interface CheckApiData {
-   name?: string
-   limit?: number
-   total?: number
-   premium?: boolean
-   expired_at?: string
-   url?: string
+export interface CheckApiPluginDeps {
+   fetchStatus: () => Promise<SiputzxStatusResult>
 }
 
-export const run: PluginDefinition = {
-   usage: ['checkapi'],
-   category: 'miscs',
-   async: async (m, { client, Utils }) => {
-      try {
-         const json = await Api.neoxr<CheckApiData>('/check')
-         if (!json.status || !json.data) {
-            return m.reply(Utils.jsonFormat(json))
-         }
+export function createCheckApiPlugin(deps: Partial<CheckApiPluginDeps> = {}): PluginDefinition {
+   const fetchStatus = deps.fetchStatus ?? (() => fetchSiputzxStatus())
 
-         let caption = '乂 A P I K E Y\n\n'
-         caption += `   ◦  *Name* : ${json.data.name ?? '-'}\n`
-         caption += `   ◦  *Limit* : (${json.data.limit ?? 0} / ${json.data.total ?? 0})\n`
-         caption += `   ◦  *Premium* : ${json.data.premium ? '√' : '×'}\n`
-         caption += `   ◦  *Expired* : ${json.data.expired_at ?? '-'}\n\n`
-         caption += global.footer
+   return {
+      usage: ['checkapi'],
+      category: 'miscs',
+      async: async (m, { client }) => {
+         try {
+            const status = await fetchStatus()
 
-         if (json.data.url) {
-            await client.sendFile(m.chat, json.data.url, '', caption, m)
-         } else {
+            let caption = '乂  *S I P U T Z X  A P I*\n\n'
+            caption += `   ◦  *Status* : ${status.ok ? 'Online √' : 'Offline ×'}\n`
+            caption += `   ◦  *Base URL* : ${status.baseUrl}\n`
+            caption += `   ◦  *Auth* : No API Key Required\n`
+            caption += `   ◦  *Latency* : ${status.latencyMs} ms\n`
+            caption += `   ◦  *Endpoints* : ${status.endpointCount}\n`
+            if (status.error) {
+               caption += `   ◦  *Error* : ${status.error}\n`
+            }
+            caption += `\n${global.footer}`
+
             await client.reply(m.chat, caption, m)
+         } catch (e) {
+            console.error(e)
+            await client.reply(m.chat, global.status.error, m)
          }
-      } catch (e) {
-         console.error(e)
-         await client.reply(m.chat, global.status.error, m)
-      }
-   },
-   error: false
+      },
+      error: false
+   }
 }
+
+export const run: PluginDefinition = createCheckApiPlugin()

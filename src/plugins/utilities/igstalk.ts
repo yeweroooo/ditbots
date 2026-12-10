@@ -1,58 +1,63 @@
+import { fetchSiputzxIgStalk, type SiputzxIgProfile } from '../../lib/siputzx.js'
 import type { PluginDefinition } from '../../types/bot.js'
 
-interface IgStalkData {
-   username?: string
-   post?: string | number
-   follower?: string | number
-   following?: string | number
-   about?: string
-   private?: boolean
-   photo?: string
+export interface IgStalkPluginDeps {
+   fetchProfile: (username: string) => Promise<SiputzxIgProfile | null>
 }
 
-export const run: PluginDefinition = {
-   usage: ['igstalk'],
-   use: 'username',
-   category: 'utilities',
-   async: async (m, { client, args, isPrefix, command, Utils, limitter }) => {
-      try {
-         const [username] = args
-         if (!username) return client.reply(m.chat, Utils.example(isPrefix, command, 'hosico_cat'), m)
-
-         const cleanUser = username
-            .replace(/[@]/g, '')
-            .replace(/(?:https?:\/\/)?(?:www\.)?instagram\.com\//i, '')
-            .replace(/[^a-zA-Z0-9._]/g, '')
-
-         if (!cleanUser) return client.reply(m.chat, Utils.example(isPrefix, command, 'hosico_cat'), m)
-
-         await client.sendReact(m.chat, '🕒', m.key)
-         const json = await Api.neoxr<IgStalkData>('/igstalk', { username: cleanUser })
-         if (!json.status || !json.data) {
-            return client.reply(m.chat, `❌ ${json.msg || 'Account not found.'}`, m)
-         }
-
-         const data = json.data
-         let caption = '乂  *I G - S T A L K*\n\n'
-         caption += `   ◦  *Username* : ${data.username || '-'}\n`
-         caption += `   ◦  *Posts* : ${data.post ?? 0}\n`
-         caption += `   ◦  *Followers* : ${data.follower ?? 0}\n`
-         caption += `   ◦  *Followings* : ${data.following ?? 0}\n`
-         caption += `   ◦  *Bio* : ${data.about || '-'}\n`
-         caption += `   ◦  *Private* : ${Utils.switcher(Boolean(data.private), '√', '×')}\n\n`
-         caption += global.footer
-
-         if (data.photo) {
-            await client.sendFile(m.chat, data.photo, 'image.png', caption, m)
-         } else {
-            await client.reply(m.chat, caption, m)
-         }
-         limitter()
-      } catch (e) {
-         console.error(e)
-         await client.reply(m.chat, global.status.error, m)
-      }
-   },
-   error: false,
-   limit: true
+export function cleanIgUsername(rawInput: string): string {
+   return rawInput
+      .replace(/[@]/g, '')
+      .replace(/(?:https?:\/\/)?(?:www\.)?instagram\.com\//i, '')
+      .split('/')[0]
+      .replace(/[^a-zA-Z0-9._]/g, '')
 }
+
+export function createIgStalkPlugin(deps: Partial<IgStalkPluginDeps> = {}): PluginDefinition {
+   const fetchProfile = deps.fetchProfile ?? ((username: string) => fetchSiputzxIgStalk(username))
+
+   return {
+      usage: ['igstalk'],
+      use: 'username',
+      category: 'utilities',
+      async: async (m, { client, args, isPrefix, command, Utils, limitter }) => {
+         try {
+            const [username] = args
+            if (!username) return client.reply(m.chat, Utils.example(isPrefix, command, 'hosico_cat'), m)
+
+            const cleanUser = cleanIgUsername(username)
+            if (!cleanUser) return client.reply(m.chat, Utils.example(isPrefix, command, 'hosico_cat'), m)
+
+            await client.sendReact(m.chat, '🕒', m.key)
+            const data = await fetchProfile(cleanUser)
+            if (!data) {
+               return client.reply(m.chat, '❌ Account not found.', m)
+            }
+
+            let caption = '乂  *I G - S T A L K*\n\n'
+            caption += `   ◦  *Full Name* : ${data.fullName}\n`
+            caption += `   ◦  *Username* : ${data.username}\n`
+            caption += `   ◦  *Posts* : ${Utils.formatter(String(data.posts))}\n`
+            caption += `   ◦  *Followers* : ${Utils.formatter(String(data.followers))}\n`
+            caption += `   ◦  *Followings* : ${Utils.formatter(String(data.following))}\n`
+            caption += `   ◦  *Bio* : ${data.bio}\n`
+            caption += `   ◦  *Private* : ${Utils.switcher(data.isPrivate, '√', '×')}\n\n`
+            caption += global.footer
+
+            if (data.photoUrl) {
+               await client.sendFile(m.chat, data.photoUrl, 'image.png', caption, m)
+            } else {
+               await client.reply(m.chat, caption, m)
+            }
+            limitter()
+         } catch (e) {
+            console.error(e)
+            await client.reply(m.chat, global.status.error, m)
+         }
+      },
+      error: false,
+      limit: true
+   }
+}
+
+export const run: PluginDefinition = createIgStalkPlugin()
