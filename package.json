@@ -32,7 +32,6 @@
   "homepage": "https://github.com/yeweroooo/ditbots#readme",
   "dependencies": {
     "@ghuts/brat": "^1.0.1",
-    "@neoxr/helper": "^2.3.15",
     "@neoxr/store": "^0.0.8",
     "@neoxr/zapo": "^1.2.20",
     "@zapo-js/store-sqlite": "^1.2.0",

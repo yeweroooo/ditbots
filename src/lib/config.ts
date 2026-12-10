@@ -1,6 +1,6 @@
 import dns from 'node:dns'
 import fs from 'node:fs'
-import { NeoxrApi, Utils } from '@neoxr/zapo'
+import { Utils } from '@neoxr/zapo'
 
 // Cloudflare IPv6 routes for api.siputzx.my.id stall in some containers; prefer IPv4 first.
 dns.setDefaultResultOrder('ipv4first')
@@ -8,9 +8,6 @@ dns.setDefaultResultOrder('ipv4first')
 const pkg = JSON.parse(
    fs.readFileSync(new URL('../../package.json', import.meta.url), 'utf-8')
 ) as { version?: string }
-
-const apiEndpoint = process.env.API_ENDPOINT || 'https://api.neoxr.my.id/api'
-globalThis.Api = new NeoxrApi(apiEndpoint, process.env.API_KEY)
 
 globalThis.header = `© ditbots v${pkg.version ?? '1.0.0'}`
 globalThis.footer = `ʟɪɢʜᴛᴡᴇɪɢʜᴛ ᴡᴀʙᴏᴛ ᴘᴏᴡᴇʀᴇᴅ ʙʏ ᴢᴀᴘᴏᴊs`

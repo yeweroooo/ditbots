@@ -108,10 +108,8 @@ test('scrapeNotoEmojiAnimation rejects non-WebP asset payloads', async () => {
    assert.equal(result, null)
 })
 
-test('emojito plugin sends WebP sticker buffer without globalThis.Api', async () => {
-   const previousApi = globalThis.Api
+test('emojito plugin sends WebP sticker buffer locally', async () => {
    const previousFetch = globalThis.fetch
-   delete (globalThis as { Api?: unknown }).Api
 
    globalThis.fetch = (async (input: Parameters<typeof fetch>[0]) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url
@@ -212,7 +210,6 @@ test('emojito plugin sends WebP sticker buffer without globalThis.Api', async ()
       assert.ok(replies[1].includes('not found'))
       assert.equal(limitCalls, 1)
    } finally {
-      globalThis.Api = previousApi
       globalThis.fetch = previousFetch
    }
 })

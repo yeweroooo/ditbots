@@ -1,68 +1,67 @@
+import { fetchMirrorInstagramStory } from '../../../lib/mirrors.js'
+import type { SiputzxMediaItem } from '../../../lib/siputzx.js'
 import type { PluginDefinition } from '../../../types/bot.js'
 
-interface IgStoryItem {
-   url: string
-   type?: string
+export interface AutoDlIgsPluginDeps {
+   fetchStory: (url: string) => Promise<SiputzxMediaItem[]>
 }
 
 const IG_STORY_REGEX = /instagram\.com\/stories\//i
 
-export const run: PluginDefinition = {
-   regex: /^(?:https?:\/\/)?(?:www\.)?(?:instagram\.com\/)(?:stories\/)(?:\S+)?$/i,
-   async: async (m, { client, body, Utils, limitter }) => {
-      try {
-         const bodyLinks = body ? Utils.generateLink(body) : null
-         const rawText = bodyLinks?.some((v) => IG_STORY_REGEX.test(v))
-            ? body
-            : m.quoted?.text || body || ''
-         const extract = rawText ? Utils.generateLink(rawText) : null
-         if (!extract) return
+export function createAutoDlIgsPlugin(deps: Partial<AutoDlIgsPluginDeps> = {}): PluginDefinition {
+   const fetchStory = deps.fetchStory ?? ((url: string) => fetchMirrorInstagramStory(url))
 
-         const links = extract.filter((v) => IG_STORY_REGEX.test(v))
-         if (!links.length) return
+   return {
+      regex: /^(?:https?:\/\/)?(?:www\.)?(?:instagram\.com\/)(?:stories\/)(?:\S+)?$/i,
+      async: async (m, { client, body, Utils, limitter }) => {
+         try {
+            const bodyLinks = body ? Utils.generateLink(body) : null
+            const rawText = bodyLinks?.some((v) => IG_STORY_REGEX.test(v))
+               ? body
+               : m.quoted?.text || body || ''
+            const extract = rawText ? Utils.generateLink(rawText) : null
+            if (!extract) return
 
-         await client.sendReact(m.chat, '🕒', m.key)
-         const old = Date.now()
-         Utils.hitstat('igs', m.sender)
+            const links = extract.filter((v) => IG_STORY_REGEX.test(v))
+            if (!links.length) return
 
-         for (const link of links) {
-            const json = await Api.neoxr<IgStoryItem[]>('/ig', { url: link })
-            if (!json.status) {
-               const segment = link.split('/')[4]
-               const username = segment ? `@${segment}` : 'story'
-               return await client.reply(m.chat, `❌ Failed to fetch story : [ ${username} ]`, m)
+            await client.sendReact(m.chat, '🕒', m.key)
+            const old = Date.now()
+            Utils.hitstat('igs', m.sender)
+
+            let delivered = false
+            for (const link of links) {
+               const items = await fetchStory(link)
+               if (!items.length) {
+                  const segment = link.split('/')[4]
+                  const username = segment ? `@${segment}` : 'story'
+                  await client.reply(m.chat, `❌ Failed to fetch story : [ ${username} ]`, m)
+                  continue
+               }
+
+               if (items.length === 1) {
+                  await client.sendFile(
+                     m.chat,
+                     items[0].url,
+                     Utils.filename(items[0].type === 'video' ? 'mp4' : 'jpg'),
+                     `🍟 *Fetching* : ${Date.now() - old} ms`,
+                     m
+                  )
+               } else {
+                  await client.sendAlbumMessage(m.chat, items, m)
+               }
+               delivered = true
             }
 
-            const items = json.data ?? []
-            if (!items.length) {
-               return await client.reply(m.chat, global.status.fail, m)
-            }
-
-            const files = items.map((v) => ({
-               url: v.url,
-               type: v.type === 'mp4' ? 'video' : 'image'
-            }))
-
-            if (files.length === 1) {
-               limitter()
-               return await client.sendFile(
-                  m.chat,
-                  files[0].url,
-                  Utils.filename(files[0].type === 'video' ? 'mp4' : 'jpg'),
-                  `🍟 *Fetching* : ${Date.now() - old} ms`,
-                  m
-               )
-            }
-
-            await client.sendAlbumMessage(m.chat, files, m)
+            if (delivered) limitter()
+         } catch (e) {
+            console.error(e)
+            await client.reply(m.chat, global.status.error, m)
          }
-
-         limitter()
-      } catch (e) {
-         console.error(e)
-         await client.reply(m.chat, global.status.error, m)
-      }
-   },
-   limit: true,
-   download: true
+      },
+      limit: true,
+      download: true
+   }
 }
+
+export const run: PluginDefinition = createAutoDlIgsPlugin()

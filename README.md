@@ -22,7 +22,7 @@ WhatsApp bot written in full TypeScript (ESM) built on the [neoxr-bot (5.0-ZAPO)
    cp config.example.json config.json
    ```
 
-3. Edit `config.json` with your owner number and pairing number/code. Media, search, and utility plugins use the keyless Siputzx public REST API (`SIPUTZX_API_ENDPOINT` in `.env`); optionally set Neoxr `API_KEY` as fallback for `igs`, `mediafire`, `nobg`, `ocr`, and `remini`, or `DATABASE_URL` for cloud stores.
+3. Edit `config.json` with your owner number and pairing number/code. All media, search, OCR, and utility plugins use keyless public REST APIs (`SIPUTZX_API_ENDPOINT` and public mirror endpoints in `.env` — no Neoxr API key required); optionally set `DATABASE_URL` for cloud stores.
 
 ## Database & Store Support
 

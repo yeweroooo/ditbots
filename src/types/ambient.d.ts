@@ -1,21 +1,3 @@
-declare module '@neoxr/helper' {
-   export interface HelperUploadResult {
-      status?: boolean
-      data?: {
-         url?: string
-         [key: string]: unknown
-      }
-      [key: string]: unknown
-   }
-
-   export function upload(media: Buffer | string): Promise<HelperUploadResult>
-   export function short(url: string): Promise<HelperUploadResult>
-   export function catbox(media: Buffer | string): Promise<HelperUploadResult>
-   export function imgbb(media: Buffer | string): Promise<HelperUploadResult>
-   export function tmpfiles(media: Buffer | string): Promise<HelperUploadResult>
-   export function uguu(media: Buffer | string): Promise<HelperUploadResult>
-}
-
 declare module '@neoxr/store' {
    type StoreInstance = import('./bot.js').StoreInstance
    const store: StoreInstance & { default?: StoreInstance }

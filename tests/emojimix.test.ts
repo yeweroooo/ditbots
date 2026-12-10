@@ -125,10 +125,8 @@ test('scrapeTikoluEmojimix rejects non-image content-type responses', async () =
    assert.equal(result, null)
 })
 
-test('emojimix plugin works without globalThis.Api using Tikolu scraper', async () => {
-   const previousApi = globalThis.Api
+test('emojimix plugin works locally using Tikolu scraper', async () => {
    const previousFetch = globalThis.fetch
-   delete (globalThis as { Api?: unknown }).Api
 
    globalThis.fetch = (async (input: Parameters<typeof fetch>[0]) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url
@@ -227,7 +225,6 @@ test('emojimix plugin works without globalThis.Api using Tikolu scraper', async 
       assert.ok(replies[1].includes("can't be mixed"))
       assert.equal(limitCalls, 1)
    } finally {
-      globalThis.Api = previousApi
       globalThis.fetch = previousFetch
    }
 })

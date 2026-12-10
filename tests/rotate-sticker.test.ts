@@ -62,86 +62,79 @@ test('rotateStickerBuffer flips and flops a real WebP buffer locally with sharp'
    assert.deepEqual([...flopPixels.subarray(0, 4)], [0, 255, 0, 255])
 })
 
-test('rotate-sticker plugin flips and flops sticker buffers without globalThis.Api', async () => {
-   const previousApi = globalThis.Api
-   delete (globalThis as { Api?: unknown }).Api
+test('rotate-sticker plugin flips and flops sticker buffers locally', async () => {
+   const { default: sharp } = await import('sharp')
+   const sampleWebp = await sharp({
+      create: { width: 8, height: 8, channels: 4, background: { r: 10, g: 20, b: 30, alpha: 1 } }
+   })
+      .webp()
+      .toBuffer()
 
-   try {
-      const { default: sharp } = await import('sharp')
-      const sampleWebp = await sharp({
-         create: { width: 8, height: 8, channels: 4, background: { r: 10, g: 20, b: 30, alpha: 1 } }
-      })
-         .webp()
-         .toBuffer()
+   const replies: string[] = []
+   const sentStickers: Buffer[] = []
+   let limitCalls = 0
 
-      const replies: string[] = []
-      const sentStickers: Buffer[] = []
-      let limitCalls = 0
+   const sock = {
+      reply: async (_jid: string, text: string) => {
+         replies.push(text)
+      },
+      sendReact: async () => undefined,
+      sendSticker: async (_jid: string, buf: Buffer) => {
+         sentStickers.push(buf)
+      },
+      message: {
+         get: () => ({ mimetype: 'image/webp' })
+      }
+   } as unknown as ZapoSocket
 
-      const sock = {
-         reply: async (_jid: string, text: string) => {
-            replies.push(text)
-         },
-         sendReact: async () => undefined,
-         sendSticker: async (_jid: string, buf: Buffer) => {
-            sentStickers.push(buf)
-         },
-         message: {
-            get: () => ({ mimetype: 'image/webp' })
-         }
-      } as unknown as ZapoSocket
+   const msg = {
+      id: 'rs-1',
+      chat: '123@s.whatsapp.net',
+      sender: '123@s.whatsapp.net',
+      isGroup: false,
+      fromMe: false,
+      mtype: 'stickerMessage',
+      body: '.flip',
+      key: { remoteJid: '123@s.whatsapp.net', id: 'rs-1' },
+      download: async () => sampleWebp,
+      reply: async () => undefined,
+      react: async () => undefined
+   } as ZapoMessage
 
-      const msg = {
-         id: 'rs-1',
-         chat: '123@s.whatsapp.net',
-         sender: '123@s.whatsapp.net',
-         isGroup: false,
-         fromMe: false,
-         mtype: 'stickerMessage',
-         body: '.flip',
-         key: { remoteJid: '123@s.whatsapp.net', id: 'rs-1' },
-         download: async () => sampleWebp,
-         reply: async () => undefined,
-         react: async () => undefined
-      } as ZapoMessage
+   const ctx = {
+      client: sock,
+      args: [],
+      text: '',
+      body: '.flip',
+      isPrefix: '.',
+      prefixes: ['.'],
+      command: 'flip',
+      groupMetadata: {},
+      participants: [],
+      users: {} as PluginContext['users'],
+      chats: undefined,
+      groupSet: {} as PluginContext['groupSet'],
+      setting: { sk_pack: 'ditbots', sk_author: 'test' } as PluginContext['setting'],
+      isOwner: false,
+      isAdmin: false,
+      isBotAdmin: false,
+      plugins: {},
+      Config: { max_upload: 50 } as PluginContext['Config'],
+      blockList: [],
+      ctx: {} as PluginContext['ctx'],
+      store: {},
+      system: {} as PluginContext['system'],
+      connector: {},
+      Utils,
+      limitter: () => {
+         limitCalls += 1
+      }
+   } satisfies PluginContext
 
-      const ctx = {
-         client: sock,
-         args: [],
-         text: '',
-         body: '.flip',
-         isPrefix: '.',
-         prefixes: ['.'],
-         command: 'flip',
-         groupMetadata: {},
-         participants: [],
-         users: {} as PluginContext['users'],
-         chats: undefined,
-         groupSet: {} as PluginContext['groupSet'],
-         setting: { sk_pack: 'ditbots', sk_author: 'test' } as PluginContext['setting'],
-         isOwner: false,
-         isAdmin: false,
-         isBotAdmin: false,
-         plugins: {},
-         Config: { max_upload: 50 } as PluginContext['Config'],
-         blockList: [],
-         ctx: {} as PluginContext['ctx'],
-         store: {},
-         system: {} as PluginContext['system'],
-         connector: {},
-         Utils,
-         limitter: () => {
-            limitCalls += 1
-         }
-      } satisfies PluginContext
-
-      const plugin = createRotateStickerPlugin()
-      await plugin.async(msg, ctx)
-      assert.equal(replies.length, 0)
-      assert.equal(sentStickers.length, 1)
-      assert.equal(sentStickers[0].subarray(0, 4).toString('ascii'), 'RIFF')
-      assert.equal(limitCalls, 1)
-   } finally {
-      globalThis.Api = previousApi
-   }
+   const plugin = createRotateStickerPlugin()
+   await plugin.async(msg, ctx)
+   assert.equal(replies.length, 0)
+   assert.equal(sentStickers.length, 1)
+   assert.equal(sentStickers[0].subarray(0, 4).toString('ascii'), 'RIFF')
+   assert.equal(limitCalls, 1)
 })

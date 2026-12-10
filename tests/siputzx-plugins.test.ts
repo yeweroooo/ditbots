@@ -33,15 +33,12 @@ const TEST_STATUS = Object.freeze({
 
 let previousStatus: typeof globalThis.status | undefined
 let previousFooter: string | undefined
-let previousApi: typeof globalThis.Api | undefined
 
 beforeEach(() => {
    previousStatus = globalThis.status
    previousFooter = globalThis.footer
-   previousApi = globalThis.Api
    globalThis.status = TEST_STATUS
    globalThis.footer = 'ditbots-test-footer'
-   delete (globalThis as { Api?: unknown }).Api
    clearYtsSessions()
 })
 
@@ -51,8 +48,6 @@ afterEach(() => {
 
    if (previousFooter === undefined) delete (globalThis as { footer?: unknown }).footer
    else globalThis.footer = previousFooter
-
-   globalThis.Api = previousApi
 })
 
 function makeContext(overrides: Partial<PluginContext> = {}) {
@@ -140,7 +135,7 @@ function makeContext(overrides: Partial<PluginContext> = {}) {
    return { ctx, msg, replies, files, albums, modifies, getLimits: () => limits }
 }
 
-test('checkapi, gempa, igstalk, chord, pinterest, google plugins work without globalThis.Api', async () => {
+test('checkapi, gempa, igstalk, chord, pinterest, google plugins work cleanly with Siputzx', async () => {
    const checkapi = createCheckApiPlugin({
       fetchStatus: async () => ({
          ok: true,
@@ -219,7 +214,7 @@ test('checkapi, gempa, igstalk, chord, pinterest, google plugins work without gl
    assert.equal(c6.getLimits(), 1)
 })
 
-test('tiktok, ig, threads, pin, youtube, play, yts downloaders route cleanly without globalThis.Api', async () => {
+test('tiktok, ig, threads, pin, youtube, play, yts downloaders route cleanly with Siputzx', async () => {
    const tt = createTiktokPlugin({
       fetchTiktok: async () => ({
          id: '1',

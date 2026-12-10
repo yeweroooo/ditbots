@@ -89,26 +89,19 @@ test('renderBratPngBuffer renders a real PNG buffer locally without REST APIs', 
    assert.deepEqual(buf.subarray(0, 8), PNG_SIGNATURE)
 })
 
-test('brat plugin sends PNG sticker buffer without globalThis.Api and commits limit', async () => {
-   const previousApi = globalThis.Api
-   delete (globalThis as { Api?: unknown }).Api
+test('brat plugin sends PNG sticker buffer locally and commits limit', async () => {
+   const { ctx, msg, replies, stickers, getLimitCalls } = createMockContext('brat local')
+   await bratPlugin.async(msg, ctx)
 
-   try {
-      const { ctx, msg, replies, stickers, getLimitCalls } = createMockContext('brat local')
-      await bratPlugin.async(msg, ctx)
-
-      assert.equal(replies.length, 0)
-      assert.equal(stickers.length, 1)
-      assert.ok(Buffer.isBuffer(stickers[0].media))
-      assert.deepEqual(stickers[0].media.subarray(0, 8), PNG_SIGNATURE)
-      assert.deepEqual(stickers[0].options, {
-         packname: 'Sticker by',
-         author: '© ditbots'
-      })
-      assert.equal(getLimitCalls(), 1)
-   } finally {
-      globalThis.Api = previousApi
-   }
+   assert.equal(replies.length, 0)
+   assert.equal(stickers.length, 1)
+   assert.ok(Buffer.isBuffer(stickers[0].media))
+   assert.deepEqual(stickers[0].media.subarray(0, 8), PNG_SIGNATURE)
+   assert.deepEqual(stickers[0].options, {
+      packname: 'Sticker by',
+      author: '© ditbots'
+   })
+   assert.equal(getLimitCalls(), 1)
 })
 
 test('brat plugin rejects empty and overly long text without spending limit', async () => {

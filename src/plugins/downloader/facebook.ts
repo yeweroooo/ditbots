@@ -1,4 +1,4 @@
-import { short } from '@neoxr/helper'
+import { shortenPublicUrl } from '../../lib/mirrors.js'
 import { fetchSiputzxFacebook, type SiputzxFacebookMedia } from '../../lib/siputzx.js'
 import type { PluginContext, PluginDefinition, ZapoMessage, ZapoSocket } from '../../types/bot.js'
 
@@ -25,11 +25,10 @@ export function isFacebookUrl(rawUrl: string): boolean {
 
 export async function defaultShortenUrl(
    url: string,
-   shortFn: (input: string) => Promise<{ data?: { url?: string } }> = short
+   shortFn: (input: string) => Promise<string> = shortenPublicUrl
 ): Promise<string> {
    try {
-      const shortRes = await shortFn(url)
-      return shortRes?.data?.url || url
+      return (await shortFn(url)) || url
    } catch {
       return url
    }

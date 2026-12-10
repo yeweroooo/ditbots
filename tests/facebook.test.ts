@@ -224,46 +224,39 @@ test('facebook plugin replies with invalid status for non-Facebook URLs', async 
    assert.deepEqual(replies, [TEST_STATUS.invalid])
 })
 
-test('facebook plugin sends HD video with caption and treats 500 KB as non-document without globalThis.Api', async () => {
-   const previousApi = globalThis.Api
-   delete (globalThis as { Api?: unknown }).Api
-
+test('facebook plugin sends HD video with caption and treats 500 KB as non-document', async () => {
    const hdUrl = 'https://dl.snapcdn.app/get?token=hd'
    const sdUrl = 'https://dl.snapcdn.app/get?token=sd'
    let requestedUrl = ''
 
-   try {
-      const plugin = createFacebookPlugin({
-         fetchMedia: async (url) => {
-            requestedUrl = url
-            return {
-               title: 'Sample Reel',
-               duration: '00:15',
-               hd: hdUrl,
-               sd: sdUrl,
-               thumbnail: null
-            }
+   const plugin = createFacebookPlugin({
+      fetchMedia: async (url) => {
+         requestedUrl = url
+         return {
+            title: 'Sample Reel',
+            duration: '00:15',
+            hd: hdUrl,
+            sd: sdUrl,
+            thumbnail: null
          }
-      })
+      }
+   })
 
-      const { ctx, msg, replies, reacts, sentFiles, getLimitCalls } = createMockContext({
-         args: ['  https://fb.watch/7B5KBCgdO3  '],
-         getSizeFromUrl: async () => '500 KB'
-      })
-      await plugin.async(msg, ctx)
+   const { ctx, msg, replies, reacts, sentFiles, getLimitCalls } = createMockContext({
+      args: ['  https://fb.watch/7B5KBCgdO3  '],
+      getSizeFromUrl: async () => '500 KB'
+   })
+   await plugin.async(msg, ctx)
 
-      assert.equal(requestedUrl, 'https://fb.watch/7B5KBCgdO3')
-      assert.deepEqual(reacts, ['🕒'])
-      assert.equal(replies.length, 0)
-      assert.equal(sentFiles.length, 1)
-      assert.equal(sentFiles[0].url, hdUrl)
-      assert.match(String(sentFiles[0].filename), /\.mp4$/)
-      assert.equal(sentFiles[0].caption, 'Sample Reel\n◦ *Duration* : 00:15\n◦ *Quality* : HD')
-      assert.deepEqual(sentFiles[0].options, { document: false })
-      assert.equal(getLimitCalls(), 1)
-   } finally {
-      globalThis.Api = previousApi
-   }
+   assert.equal(requestedUrl, 'https://fb.watch/7B5KBCgdO3')
+   assert.deepEqual(reacts, ['🕒'])
+   assert.equal(replies.length, 0)
+   assert.equal(sentFiles.length, 1)
+   assert.equal(sentFiles[0].url, hdUrl)
+   assert.match(String(sentFiles[0].filename), /\.mp4$/)
+   assert.equal(sentFiles[0].caption, 'Sample Reel\n◦ *Duration* : 00:15\n◦ *Quality* : HD')
+   assert.deepEqual(sentFiles[0].options, { document: false })
+   assert.equal(getLimitCalls(), 1)
 })
 
 test('facebook plugin switches to document mode above 99 MB', async () => {
@@ -395,10 +388,10 @@ test('facebook plugin sends shortened URL to premium user when oversize and defa
    assert.ok(replies[0].includes('https://short.test/fb1'))
 
    assert.equal(
-      await defaultShortenUrl(hdUrl, async () => ({ data: { url: 'https://short.test/ok' } })),
+      await defaultShortenUrl(hdUrl, async () => 'https://short.test/ok'),
       'https://short.test/ok'
    )
-   assert.equal(await defaultShortenUrl(hdUrl, async () => ({ data: {} })), hdUrl)
+   assert.equal(await defaultShortenUrl(hdUrl, async () => ''), hdUrl)
    assert.equal(
       await defaultShortenUrl(hdUrl, async () => {
          throw new Error('shortener down')
@@ -426,62 +419,55 @@ test('facebook plugin replies fail when fetchMedia returns null or empty links',
    }
 })
 
-test('autodl_fb ignores non-Facebook links and caps deduplicated links to 3 without globalThis.Api', async () => {
-   const previousApi = globalThis.Api
-   delete (globalThis as { Api?: unknown }).Api
-
+test('autodl_fb ignores non-Facebook links and caps deduplicated links to 3', async () => {
    const fetchedUrls: string[] = []
-   try {
-      const ignored = createAutoDlFbPlugin({
-         fetchMedia: async () => {
-            fetchedUrls.push('should-not-run')
-            return null
+   const ignored = createAutoDlFbPlugin({
+      fetchMedia: async () => {
+         fetchedUrls.push('should-not-run')
+         return null
+      }
+   })
+   const ignoredCtx = createMockContext({
+      body: 'check https://facebook.com.evil.com/x and https://evil.com/?ref=facebook.com'
+   })
+   await ignored.async(ignoredCtx.msg, ignoredCtx.ctx)
+   assert.equal(fetchedUrls.length, 0)
+   assert.equal(ignoredCtx.reacts.length, 0)
+
+   const plugin = createAutoDlFbPlugin({
+      fetchMedia: async (url) => {
+         fetchedUrls.push(url)
+         return {
+            title: `Clip ${fetchedUrls.length}`,
+            duration: '00:10',
+            hd: `https://dl.snapcdn.app/get?n=${fetchedUrls.length}`,
+            sd: null,
+            thumbnail: null
          }
-      })
-      const ignoredCtx = createMockContext({
-         body: 'check https://facebook.com.evil.com/x and https://evil.com/?ref=facebook.com'
-      })
-      await ignored.async(ignoredCtx.msg, ignoredCtx.ctx)
-      assert.equal(fetchedUrls.length, 0)
-      assert.equal(ignoredCtx.reacts.length, 0)
+      }
+   })
 
-      const plugin = createAutoDlFbPlugin({
-         fetchMedia: async (url) => {
-            fetchedUrls.push(url)
-            return {
-               title: `Clip ${fetchedUrls.length}`,
-               duration: '00:10',
-               hd: `https://dl.snapcdn.app/get?n=${fetchedUrls.length}`,
-               sd: null,
-               thumbnail: null
-            }
-         }
-      })
-
-      const { ctx, msg, replies, reacts, hitstats, sentFiles, getLimitCalls } = createMockContext({
-         body: [
-            'https://facebook.com/reel/1',
-            'https://fb.watch/dup2',
-            'https://fb.watch/dup2',
-            'https://fb.com/three3',
-            'https://www.facebook.com/watch/?v=4'
-         ].join(' ')
-      })
-      await plugin.async(msg, ctx)
-
-      assert.deepEqual(fetchedUrls, [
+   const { ctx, msg, replies, reacts, hitstats, sentFiles, getLimitCalls } = createMockContext({
+      body: [
          'https://facebook.com/reel/1',
          'https://fb.watch/dup2',
-         'https://fb.com/three3'
-      ])
-      assert.deepEqual(reacts, ['🕒'])
-      assert.deepEqual(hitstats, [{ cmd: 'fb', who: msg.sender }])
-      assert.equal(replies.length, 0)
-      assert.equal(sentFiles.length, 3)
-      assert.equal(getLimitCalls(), 1)
-   } finally {
-      globalThis.Api = previousApi
-   }
+         'https://fb.watch/dup2',
+         'https://fb.com/three3',
+         'https://www.facebook.com/watch/?v=4'
+      ].join(' ')
+   })
+   await plugin.async(msg, ctx)
+
+   assert.deepEqual(fetchedUrls, [
+      'https://facebook.com/reel/1',
+      'https://fb.watch/dup2',
+      'https://fb.com/three3'
+   ])
+   assert.deepEqual(reacts, ['🕒'])
+   assert.deepEqual(hitstats, [{ cmd: 'fb', who: msg.sender }])
+   assert.equal(replies.length, 0)
+   assert.equal(sentFiles.length, 3)
+   assert.equal(getLimitCalls(), 1)
 })
 
 test('autodl_fb spends limit only when at least one link delivers and maps errors cleanly', async () => {
