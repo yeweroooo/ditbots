@@ -4,7 +4,6 @@ import { Utils } from '@neoxr/zapo'
 import {
    fetchMirrorInstagramStory,
    fetchMirrorMediafire,
-   fetchMirrorOcr,
    fetchMirrorRemoveBg,
    fetchMirrorUpscale,
    normalizeTmpfilesDownloadUrl,
@@ -17,7 +16,6 @@ import { createSmemePlugin } from '../src/plugins/converter/smeme.js'
 import { createIgsPlugin, isInstagramStoryUrl } from '../src/plugins/downloader/igs.js'
 import { createMediafirePlugin, isMediafireUrl } from '../src/plugins/downloader/mediafire.js'
 import { createNobgPlugin } from '../src/plugins/utilities/nobg.js'
-import { createOcrPlugin } from '../src/plugins/utilities/ocr.js'
 import { createReminiPlugin } from '../src/plugins/utilities/remini.js'
 import type { PluginContext, ZapoMessage, ZapoSocket } from '../src/types/bot.js'
 
@@ -215,7 +213,7 @@ test('fetchMirrorMediafire uses InfApis primary and falls back to David Cyril', 
    })
 })
 
-test('fetchMirrorRemoveBg, fetchMirrorUpscale, fetchMirrorOcr, and fetchMirrorInstagramStory parse mirror payloads and fallbacks', async () => {
+test('fetchMirrorRemoveBg, fetchMirrorUpscale, and fetchMirrorInstagramStory parse mirror payloads and fallbacks', async () => {
    const nobg = await fetchMirrorRemoveBg('https://cdn.test/in.png', {
       fetchFn: async (input) => {
          if (String(input).includes('lynxapis.my.id')) return new Response('bad', { status: 500 })
@@ -240,15 +238,6 @@ test('fetchMirrorRemoveBg, fetchMirrorUpscale, fetchMirrorOcr, and fetchMirrorIn
    })
    assert.equal(upscaleFallback, 'https://image-upscaling.net/out.webp')
 
-   const ocrText = await fetchMirrorOcr(PNG_HEADER, {
-      fetchFn: async () =>
-         jsonResponse({
-            IsErroredOnProcessing: false,
-            ParsedResults: [{ ParsedText: 'HELLO WORLD' }]
-         })
-   })
-   assert.equal(ocrText, 'HELLO WORLD')
-
    const igStory = await fetchMirrorInstagramStory('https://www.instagram.com/stories/nasa/123/', {
       fetchFn: async (input) => {
          const u = String(input)
@@ -266,7 +255,7 @@ test('fetchMirrorRemoveBg, fetchMirrorUpscale, fetchMirrorOcr, and fetchMirrorIn
    assert.deepEqual(igStory, [{ url: 'https://cdn.ig/story.mp4', type: 'video' }])
 })
 
-test('migrated mirror plugins (mediafire, autodl_mediafire, nobg, remini, ocr, igs, autodl_igs, smeme) work cleanly', async () => {
+test('migrated mirror plugins (mediafire, autodl_mediafire, nobg, remini, igs, autodl_igs, smeme) work cleanly', async () => {
    assert.equal(isMediafireUrl('https://www.mediafire.com/file/abc/x/file'), true)
    assert.equal(isMediafireUrl('https://evilmediafire.com/file/abc'), false)
    assert.equal(isInstagramStoryUrl('https://instagram.com/stories/nasa/123'), true)
@@ -317,14 +306,6 @@ test('migrated mirror plugins (mediafire, autodl_mediafire, nobg, remini, ocr, i
    await remini.async(c4.msg, c4.ctx)
    assert.equal(c4.files[0].url, 'https://cdn.test/upscaled.jpg')
    assert.equal(c4.getLimits(), 1)
-
-   const ocr = createOcrPlugin({
-      extractText: async () => 'SCAN OK'
-   })
-   const c5 = makePluginContext({ command: 'ocr' })
-   await ocr.async(c5.msg, c5.ctx)
-   assert.equal(c5.replies[0], 'SCAN OK')
-   assert.equal(c5.getLimits(), 1)
 
    const igs = createIgsPlugin({
       fetchStory: async () => [{ url: 'https://cdn.ig/s.mp4', type: 'video' }]

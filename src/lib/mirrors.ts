@@ -4,8 +4,6 @@ import { isSafeHttpUrl, normalizeMediaUrl, type SiputzxMediaItem } from './siput
 export const DEFAULT_INFAPIS_BASE_URL = 'https://infapis.my.id'
 export const DEFAULT_LYNXAPIS_BASE_URL = 'https://lynxapis.my.id'
 export const DEFAULT_DAVIDCYRIL_BASE_URL = 'https://apis.davidcyriltech.my.id'
-export const DEFAULT_OCR_SPACE_URL = 'https://api.ocr.space/parse/image'
-export const DEFAULT_OCR_SPACE_KEY = 'helloworld'
 
 const CATBOX_UPLOAD_URL = 'https://catbox.moe/user/api.php'
 const TMPFILES_UPLOAD_URL = 'https://tmpfiles.org/api/v1/upload'
@@ -323,43 +321,6 @@ export async function fetchMirrorUpscale(
    }
 
    return null
-}
-
-export async function fetchMirrorOcr(
-   buffer: Buffer,
-   options: MirrorClientOptions & { mime?: string; apiKey?: string; endpoint?: string } = {}
-): Promise<string | null> {
-   const fetchFn = options.fetchFn ?? fetch
-   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS
-   const endpoint = options.endpoint ?? DEFAULT_OCR_SPACE_URL
-   const apiKey = (options.apiKey ?? process.env.OCR_SPACE_API_KEY ?? DEFAULT_OCR_SPACE_KEY).trim() || DEFAULT_OCR_SPACE_KEY
-   const mime = options.mime || 'image/png'
-
-   const fd = new FormData()
-   fd.append('apikey', apiKey)
-   fd.append('language', 'eng')
-   fd.append('OCREngine', '2')
-   fd.append('file', new Blob([new Uint8Array(buffer)], { type: mime }), `ocr.${extensionForMime(mime)}`)
-
-   const res = await fetchFn(endpoint, {
-      method: 'POST',
-      headers: { 'user-agent': DEFAULT_USER_AGENT },
-      body: fd,
-      signal: AbortSignal.timeout(timeoutMs)
-   })
-
-   const text = await readBoundedText(res, MAX_JSON_BYTES)
-   if (!res.ok) return null
-
-   const payload = asRecord(JSON.parse(text))
-   if (!payload || payload.IsErroredOnProcessing === true) return null
-
-   const parsedResults = Array.isArray(payload.ParsedResults) ? payload.ParsedResults : []
-   const lines = parsedResults
-      .map((entry) => readString(asRecord(entry)?.ParsedText))
-      .filter(Boolean)
-
-   return lines.length ? lines.join('\n\n') : ''
 }
 
 function collectMediaItemsFromUnknown(source: unknown, items: SiputzxMediaItem[], seen: Set<string>): void {
