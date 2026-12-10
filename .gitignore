@@ -28,3 +28,7 @@ yarn.lock
 .DS_Store
 Thumbs.db
 .idea/
+
+# Supabase CLI temporary/branch secrets
+supabase/.temp/
+supabase/.branches/
