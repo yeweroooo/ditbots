@@ -5,6 +5,8 @@ import type {
    SettingRecord,
    UserRecord
 } from '../types/bot.js'
+import { createDefaultRpgUser, createDefaultRpgWorld } from './rpg/economy.js'
+import type { RpgWorldState } from './rpg/types.js'
 
 export interface DatabaseStructure {
    users: UserRecord[]
@@ -14,6 +16,7 @@ export interface DatabaseStructure {
    statistic: Record<string, unknown>
    sticker: Record<string, Record<string, unknown>>
    setting: SettingRecord
+   rpg: RpgWorldState
 }
 
 export const models = {
@@ -32,6 +35,7 @@ export const models = {
       | 'hit'
       | 'warning'
       | 'lastnotified'
+      | 'rpg'
    > {
       return {
          lid: null,
@@ -46,7 +50,8 @@ export const models = {
          lastseen: 0,
          hit: 0,
          warning: 0,
-         lastnotified: 0
+         lastnotified: 0,
+         rpg: createDefaultRpgUser()
       }
    },
    get groups(): Pick<
@@ -156,6 +161,9 @@ export const models = {
          joined_at: new Date()
       }
    },
+   get rpg(): RpgWorldState {
+      return createDefaultRpgWorld()
+   },
    get structure(): DatabaseStructure {
       return {
          users: [],
@@ -164,7 +172,8 @@ export const models = {
          instance: [],
          statistic: {},
          sticker: {},
-         setting: this.setting
+         setting: this.setting,
+         rpg: this.rpg
       }
    }
 }

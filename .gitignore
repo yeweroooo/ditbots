@@ -17,6 +17,7 @@ data.*
 *.sqlite
 *.sqlite-*
 *.db
+*.db-*
 *.log
 *.zip
 *.mp4

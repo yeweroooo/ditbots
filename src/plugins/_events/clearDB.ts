@@ -1,3 +1,4 @@
+import { hasRpgProgress } from '../../lib/rpg/economy.js'
 import type { PluginDefinition } from '../../types/bot.js'
 
 const CLEAR_DB_TIMER_KEY = Symbol.for('ditbots.clearDbTimer')
@@ -28,6 +29,7 @@ export const run: PluginDefinition = {
                      now - lastActive > THREE_DAYS_MS &&
                      !v.premium &&
                      !v.banned &&
+                     !hasRpgProgress(v) &&
                      (v.point ?? 0) < 1_000_000
                   )
                })

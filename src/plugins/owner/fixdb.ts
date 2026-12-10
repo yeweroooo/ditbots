@@ -101,6 +101,15 @@ export const run: PluginDefinition = {
             validateSchema(setting, modelSetting)
          }
 
+         if (global.db) {
+            const modelRpg = models.rpg as unknown as Record<string, unknown>
+            if (!isPlainObject(global.db.rpg)) {
+               global.db.rpg = safeClone(models.rpg)
+            } else {
+               validateSchema(global.db.rpg as unknown as Record<string, unknown>, modelRpg)
+            }
+         }
+
          let summary = '✅ *Database successfully synchronized* :\n\n'
          summary += `┌  ◦  Users : ${uCount}\n`
          summary += `│  ◦  Groups : ${gCount} (${mCount} Members)\n`

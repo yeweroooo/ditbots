@@ -169,7 +169,7 @@ export const run: PluginDefinition = {
                   0
                )
                sections.push({
-                  ...(/download|conver|util/i.test(v) ? { highlight_label: 'Popular' } : {}),
+                  ...(/download|conver|util|rpg/i.test(v) ? { highlight_label: 'Popular' } : {}),
                   rows: [{
                      title: Utils.ucword(v),
                      description: `Total ${count} commands`,

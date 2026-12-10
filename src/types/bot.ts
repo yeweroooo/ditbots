@@ -1,3 +1,5 @@
+import type { RpgUserState, RpgWorldState } from '../lib/rpg/types.js'
+
 export interface PairingConfig {
    state: boolean
    number: number | string
@@ -48,6 +50,7 @@ export interface UserRecord {
    hit: number
    warning: number
    lastnotified: number
+   rpg?: RpgUserState
    [key: string]: unknown
 }
 
@@ -87,6 +90,7 @@ export interface GroupRecord {
    expired: number
    stay: boolean
    lastnotified: number
+   rpg?: RpgUserState
    [key: string]: unknown
 }
 
@@ -147,6 +151,7 @@ export interface BotDatabase {
    statistic: Record<string, StatisticEntry>
    sticker: Record<string, Record<string, unknown>>
    setting: SettingRecord
+   rpg?: RpgWorldState
    [key: string]: unknown
 }
 

@@ -47,4 +47,10 @@ export default function schema(m: ZapoMessage, config: BotConfig): void {
    } else {
       init.execute(global.db.setting, models.setting)
    }
+
+   if (!global.db.rpg || Object.keys(global.db.rpg).length === 0) {
+      global.db.rpg = init.getModel(models.rpg)
+   } else {
+      init.execute(global.db.rpg as unknown as Record<string, unknown>, models.rpg as unknown as Record<string, unknown>)
+   }
 }
