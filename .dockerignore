@@ -1,0 +1,17 @@
+node_modules
+dist
+.git
+.env
+.env.*
+config.json
+sessions
+session
+session_backup
+temp
+.cache
+*.sqlite*
+*.db*
+*.log
+supabase/.temp
+supabase/.branches
+tests
