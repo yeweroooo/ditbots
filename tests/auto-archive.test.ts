@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { AutoArchiveManager, isArchivableChatJid, MUTE_FOREVER_TIMESTAMP_MS } from '../src/lib/auto-archive.js'
+import { AutoArchiveManager, isArchivableChatJid } from '../src/lib/auto-archive.js'
 import type { ZapoSocket } from '../src/types/bot.js'
 
 test('isArchivableChatJid filters personal/group JIDs and excludes broadcasts/newsletters', () => {
@@ -14,15 +14,12 @@ test('isArchivableChatJid filters personal/group JIDs and excludes broadcasts/ne
    assert.equal(isArchivableChatJid(null), false)
 })
 
-test('AutoArchiveManager archives and mutes once per TTL, enforces queue cap, and handles failures cleanly', async () => {
-   const calls: Array<{ op: 'archive' | 'mute'; jid: string; arg: boolean; until?: number }> = []
+test('AutoArchiveManager archives once per TTL with pacing, enforces queue cap, and handles failures cleanly', async () => {
+   const calls: Array<{ jid: string; archived: boolean }> = []
    const mockSock = {
       chat: {
          setChatArchive: async (jid: string, archived: boolean) => {
-            calls.push({ op: 'archive', jid, arg: archived })
-         },
-         setChatMute: async (jid: string, muted: boolean, muteEndTimestampMs?: number) => {
-            calls.push({ op: 'mute', jid, arg: muted, until: muteEndTimestampMs })
+            calls.push({ jid, archived })
          }
       }
    } as unknown as ZapoSocket
@@ -31,6 +28,7 @@ test('AutoArchiveManager archives and mutes once per TTL, enforces queue cap, an
       ttlMs: 60_000,
       retryBackoffMs: 60_000,
       maxQueueSize: 1,
+      initialDelayMs: 0,
       delayMs: 0
    })
 
@@ -47,10 +45,8 @@ test('AutoArchiveManager archives and mutes once per TTL, enforces queue cap, an
    await manager.flush()
 
    assert.deepEqual(calls, [
-      { op: 'archive', jid: '628111111111@s.whatsapp.net', arg: true },
-      { op: 'mute', jid: '628111111111@s.whatsapp.net', arg: true, until: MUTE_FOREVER_TIMESTAMP_MS },
-      { op: 'archive', jid: '120363418787692501@g.us', arg: true },
-      { op: 'mute', jid: '120363418787692501@g.us', arg: true, until: MUTE_FOREVER_TIMESTAMP_MS }
+      { jid: '628111111111@s.whatsapp.net', archived: true },
+      { jid: '120363418787692501@g.us', archived: true }
    ])
    assert.equal(manager.schedule('628111111111@s.whatsapp.net'), false)
    manager.dispose()
@@ -67,6 +63,7 @@ test('AutoArchiveManager archives and mutes once per TTL, enforces queue cap, an
 
    const failingManager = new AutoArchiveManager(() => failingSock, {
       retryBackoffMs: 60_000,
+      initialDelayMs: 0,
       delayMs: 0
    })
    assert.equal(failingManager.schedule('245659730997464@lid'), true)

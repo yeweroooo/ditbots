@@ -1,13 +1,12 @@
 import { BoundedTtlMap } from './cache.js'
 import type { ZapoSocket } from '../types/bot.js'
 
-export const MUTE_FOREVER_TIMESTAMP_MS = Date.UTC(9999, 0, 1)
-
 export interface AutoArchiveOptions {
    ttlMs?: number
    retryBackoffMs?: number
    maxCacheSize?: number
    maxQueueSize?: number
+   initialDelayMs?: number
    delayMs?: number
    debug?: boolean
 }
@@ -25,6 +24,7 @@ export function isArchivableChatJid(jid: string | null | undefined): boolean {
 export class AutoArchiveManager {
    private readonly getSocket: () => ZapoSocket | null
    private readonly maxQueueSize: number
+   private readonly initialDelayMs: number
    private readonly delayMs: number
    private readonly debug: boolean
    private readonly archivedCache: BoundedTtlMap<string, number>
@@ -44,7 +44,8 @@ export class AutoArchiveManager {
 
       this.getSocket = getSocket
       this.maxQueueSize = Math.max(1, options.maxQueueSize ?? 500)
-      this.delayMs = Math.max(0, options.delayMs ?? 400)
+      this.initialDelayMs = Math.max(0, options.initialDelayMs ?? 5_000)
+      this.delayMs = Math.max(0, options.delayMs ?? 1_500)
       this.debug = Boolean(options.debug)
       this.archivedCache = new BoundedTtlMap<string, number>({ maxSize: maxCacheSize, ttlMs })
       this.failedCache = new BoundedTtlMap<string, number>({ maxSize: maxCacheSize, ttlMs: retryBackoffMs })
@@ -77,21 +78,25 @@ export class AutoArchiveManager {
       return this.drainPromise ?? Promise.resolve()
    }
 
-   private waitBetween(): Promise<void> {
-      if (this.delayMs <= 0 || this.disposed) return Promise.resolve()
+   private waitDelay(ms: number): Promise<void> {
+      if (ms <= 0 || this.disposed) return Promise.resolve()
       return new Promise<void>((resolve) => {
          this.waitResolve = resolve
          const timer = setTimeout(() => {
             this.waitTimer = null
             this.waitResolve = null
             resolve()
-         }, this.delayMs)
+         }, ms)
          timer.unref?.()
          this.waitTimer = timer
       })
    }
 
    private async drain(): Promise<void> {
+      if (this.initialDelayMs > 0 && !this.disposed) {
+         await this.waitDelay(this.initialDelayMs)
+      }
+
       while (!this.disposed && this.pendingQueue.length > 0) {
          const jid = this.pendingQueue.shift()!
          this.queuedSet.delete(jid)
@@ -106,15 +111,6 @@ export class AutoArchiveManager {
 
          try {
             await chat.setChatArchive(jid, true)
-            if (typeof chat.setChatMute === 'function') {
-               try {
-                  await chat.setChatMute(jid, true, MUTE_FOREVER_TIMESTAMP_MS)
-               } catch (muteErr) {
-                  if (this.debug) {
-                     console.warn('[AUTO MUTE ERROR]:', jid, muteErr)
-                  }
-               }
-            }
             this.archivedCache.set(jid, Date.now())
          } catch (err) {
             this.failedCache.set(jid, Date.now())
@@ -125,8 +121,8 @@ export class AutoArchiveManager {
             this.inFlightJid = null
          }
 
-         if (!this.disposed && this.pendingQueue.length > 0) {
-            await this.waitBetween()
+         if (!this.disposed && this.pendingQueue.length > 0 && this.delayMs > 0) {
+            await this.waitDelay(this.delayMs)
          }
       }
    }
