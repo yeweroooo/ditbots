@@ -3,6 +3,7 @@ import fsPromise from 'node:fs/promises'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { Version } from '@neoxr/zapo'
+import { fetchDynamicScenery16x9 } from '../lib/scenery.js'
 import type { PluginDefinition, PluginExport } from '../types/bot.js'
 
 interface PackageManifest {
@@ -39,8 +40,15 @@ function resolveMediaSource(value: string): string | Buffer {
 
 const library = readPackageManifest()
 
-export const run: PluginDefinition = {
-   usage: ['menu', 'help', 'command'],
+export interface MenuPluginDeps {
+   fetchThumbnail?: () => Promise<Buffer | null>
+}
+
+export function createMenuPlugin(deps: MenuPluginDeps = {}): PluginDefinition {
+   const fetchThumbnail = deps.fetchThumbnail ?? fetchDynamicScenery16x9
+
+   return {
+      usage: ['menu', 'help', 'command'],
    async: async (m, {
       client,
       text,
@@ -108,25 +116,28 @@ export const run: PluginDefinition = {
                .join('\n')
          }
 
-         const thumbnail = setting.cover
+         const style = setting.style
+
+         if ((style === 1 || style === 2) && text) {
+            const print = formatCommands(text.trim())
+            if (!print) return
+            return await m.reply(print)
+         }
+
+         const dynamicThumb = await fetchThumbnail().catch(() => null)
+         const fallbackThumb = setting.cover
             ? Utils.isUrl(setting.cover)
                ? setting.cover
                : resolveMediaSource(setting.cover)
             : undefined
+         const thumbnail = dynamicThumb ?? fallbackThumb
          const icon = setting.icon
             ? Utils.isUrl(setting.icon)
                ? setting.icon
                : resolveMediaSource(setting.icon)
             : null
 
-         const style = setting.style
-
          if (style === 1) {
-            if (text) {
-               const print = formatCommands(text.trim())
-               if (!print) return
-               return await m.reply(print)
-            }
 
             const keys = Object.keys(categories).sort()
             let print = `${message}\n${String.fromCharCode(8206).repeat(4001)}\n`
@@ -150,11 +161,6 @@ export const run: PluginDefinition = {
          }
 
          if (style === 2) {
-            if (text) {
-               const print = formatCommands(text.trim())
-               if (!print) return
-               return await m.reply(print)
-            }
 
             const keys = Object.keys(categories).sort()
             const sections: Array<{
@@ -221,4 +227,7 @@ export const run: PluginDefinition = {
       }
    },
    error: false
+   }
 }
+
+export const run: PluginDefinition = createMenuPlugin()
