@@ -3,10 +3,10 @@ import type { PluginDefinition } from '../../types/bot.js'
 
 const MAX_BRAT_CHARS = 120
 export const BRAT_STICKER_SIZE = 512
-export const BRAT_SVG_BLUR = 5.0
-export const BRAT_LOFI_SIZE = 240
-export const BRAT_LOFI_JPEG_QUALITY = 42
-export const BRAT_POST_BLUR = 0.9
+export const BRAT_SVG_BLUR = 7.5
+export const BRAT_LOFI_SIZE = 192
+export const BRAT_LOFI_JPEG_QUALITY = 35
+export const BRAT_POST_BLUR = 2.8
 
 export async function renderBratPngBuffer(text: string): Promise<Buffer> {
    // Generate SVG before importing sharp so @ghuts/brat configures FONTCONFIG_FILE first.
