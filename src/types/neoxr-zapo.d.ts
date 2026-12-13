@@ -37,6 +37,7 @@ declare module '@neoxr/zapo' {
    export interface ClientOptions {
       plugsdir: string
       presence?: boolean
+      online?: boolean
       custom_id?: string
       pairing?: BotConfig['pairing']
       engines?: StoreInstance[]
@@ -46,7 +47,11 @@ declare module '@neoxr/zapo' {
    export class Client {
       sock: ZapoSocket
       options: ClientOptions
-      constructor(options: ClientOptions)
+      ev: {
+         on(event: string, listener: (...args: unknown[]) => void | Promise<void>): void
+         off(event: string, listener: (...args: unknown[]) => void | Promise<void>): void
+      }
+      constructor(options: ClientOptions, override?: Record<string, unknown>)
       on(event: string, listener: (ctx: Record<string, unknown>) => void | Promise<void>): this
       once(event: string, listener: (ctx: Record<string, unknown>) => void | Promise<void>): this
       close?: () => Promise<void> | void

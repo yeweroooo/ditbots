@@ -142,7 +142,7 @@ export const models = {
          owners: [],
          lastReset: Date.now(),
          msg: 'Hi +tag 🪸\nI am an automated WhatsApp Bot (*ditbots*) built on ZapoJS.\n\n◦ *Module* : +module\n◦ *Database* : +db\n◦ *Library* : ZapoJS +version\n\nIf you find an error or want to upgrade your plan, please contact the owner.',
-         style: 2,
+         style: 1,
          cover: 'https://i.pinimg.com/736x/c7/2c/b0/c72cb05eb27c7d52e9cfa0cea059b1c8.jpg',
          icon: null,
          link: 'https://github.com/yeweroooo/ditbots'

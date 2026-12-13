@@ -2,6 +2,7 @@ import 'dotenv/config'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { Client, Config, Utils } from '@neoxr/zapo'
+import { wamPlugin } from '@zapo-js/wam'
 import stores from '@neoxr/store'
 import colors from 'colors'
 import system from './lib/adapter.js'
@@ -29,14 +30,25 @@ const LOGOUT_ERROR_PATTERN =
 async function connect(): Promise<void> {
    await system.proxy.init(models, models.structure, Config.database)
 
-   const client = new Client({
-      plugsdir: path.resolve(__dirname, 'plugins'),
-      presence: true,
-      custom_id: 'ditbots',
-      pairing: Config.pairing,
-      engines: [store],
-      debug: Boolean(Config.debuging)
-   })
+   const client = new Client(
+      {
+         plugsdir: path.resolve(__dirname, 'plugins'),
+         presence: true,
+         online: false,
+         custom_id: 'ditbots',
+         pairing: Config.pairing,
+         engines: [store],
+         debug: Boolean(Config.debuging)
+      },
+      {
+         plugins: [wamPlugin()],
+         deviceBrowser: 'Chrome',
+         deviceOsDisplayName: 'Mac OS',
+         deviceOsVersion: '14.6',
+         recoverFromClientTooOld: true,
+         markOnlineOnConnect: false
+      }
+   )
 
    const scheduler = new BotScheduler({
       config: Config,
@@ -61,16 +73,53 @@ async function connect(): Promise<void> {
 
    stopExtraListeners = registerExtraListeners(system, client)
 
-   const shutdown = (): void => {
+   const onConnection = (event: unknown): void => {
+      const payload = (event ?? {}) as { status?: string; reason?: unknown; code?: unknown; isLogout?: unknown }
+      if (payload.status !== 'close') return
+      console.warn(
+         colors.yellow(
+            `[CONNECTION CLOSE] reason=${String(payload.reason ?? 'unknown')} code=${String(payload.code ?? 'null')} isLogout=${Boolean(payload.isLogout)}`
+         )
+      )
+   }
+
+   const onStreamFailure = (event: unknown): void => {
+      const payload = (event ?? {}) as { reason?: unknown; failureCode?: unknown }
+      console.warn(
+         colors.yellow(
+            `[STREAM FAILURE] reason=${String(payload.reason ?? 'unknown')} failureCode=${String(payload.failureCode ?? 'null')}`
+         )
+      )
+   }
+
+   client.ev.on('connection', onConnection)
+   client.ev.on('stream_failure', onStreamFailure)
+
+   let shuttingDown = false
+   const shutdown = async (): Promise<void> => {
+      if (shuttingDown) return
+      shuttingDown = true
       scheduler.stop()
       stopExtraListeners?.()
       stopExtraListeners = null
-      void client.close?.()
+      client.ev.off('connection', onConnection)
+      client.ev.off('stream_failure', onStreamFailure)
+      await Promise.race([
+         Promise.resolve(client.close?.()).catch(() => {}),
+         new Promise<void>((resolve) => {
+            const timer = setTimeout(resolve, 5000)
+            timer.unref?.()
+         })
+      ])
       process.exit(0)
    }
 
-   process.once('SIGINT', shutdown)
-   process.once('SIGTERM', shutdown)
+   process.once('SIGINT', () => {
+      void shutdown()
+   })
+   process.once('SIGTERM', () => {
+      void shutdown()
+   })
 }
 
 connect().catch((err) => {

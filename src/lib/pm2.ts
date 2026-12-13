@@ -4,7 +4,9 @@ export default async function stopManagedPm2Processes(): Promise<void> {
       const pm2Module = await import('pm2')
       pm2 = (pm2Module as { default?: typeof import('pm2') }).default ?? pm2Module
    } catch (error) {
-      console.error(error)
+      if ((error as NodeJS.ErrnoException)?.code !== 'ERR_MODULE_NOT_FOUND') {
+         console.error(error)
+      }
       return
    }
 

@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { type Client, Utils } from '@neoxr/zapo'
 import colors from 'colors'
 import type { HandlerContext, SystemAdapter, ZapoGroupMetadata, ZapoMessage, ZapoSocket } from '../types/bot.js'
+import { AutoArchiveManager } from './auto-archive.js'
 import Notifier from './notifier.js'
 
 type HandlerFn = (client: ZapoSocket, context: HandlerContext) => Promise<void>
@@ -43,6 +44,9 @@ export default function registerExtraListeners(system: SystemAdapter, client: Cl
 
    const notify = new Notifier(client.sock, false)
    notify.start()
+   const autoArchive = new AutoArchiveManager(() => client.sock ?? null, {
+      debug: Boolean(client.options.debug)
+   })
 
    if (client.options.debug) {
       console.log(colors.yellow('[EXTRA LISTENERS] Registering extra listeners'))
@@ -84,13 +88,20 @@ export default function registerExtraListeners(system: SystemAdapter, client: Cl
    })
 
    client.on('message', (ctx) => {
-      if (!handler) return
       const payload = ctx as unknown as HandlerContext
+      const incomingChat = payload.m?.chat
+      if (incomingChat && !payload.m?.fromMe && !payload.m?.key?.fromMe) {
+         autoArchive.schedule(incomingChat)
+      }
+      if (!handler) return
       handler(client.sock, { ...payload, system, connector: client }).catch(console.error)
    })
 
    client.on('group.add', async (ctx) => {
       const { jid, author, member, subject, groupMetadata } = ctx as unknown as GroupEventPayload
+      if (jid) {
+         autoArchive.schedule(jid)
+      }
       if (!jid || !author || !member || !subject || !global.db) return
 
       const group = global.db.groups.get(jid)
@@ -227,6 +238,7 @@ export default function registerExtraListeners(system: SystemAdapter, client: Cl
    })
 
    return () => {
+      autoArchive.dispose()
       notify.stop()
       unwatchHandler()
    }

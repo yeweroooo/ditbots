@@ -266,6 +266,11 @@ export interface ZapoSocket {
       downloadBuffer: (m: ZapoMessage) => Promise<Buffer>
       [key: string]: unknown
    }
+   chat?: {
+      setChatArchive: (chatJid: string, archived: boolean) => Promise<void>
+      setChatMute: (chatJid: string, muted: boolean, muteEndTimestampMs?: number) => Promise<void>
+      [key: string]: unknown
+   }
    profile: {
       getProfilePicture: (jid: string, type: 'image' | 'preview') => Promise<{ url?: string } | null>
       [key: string]: unknown
