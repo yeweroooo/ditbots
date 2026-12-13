@@ -2,17 +2,31 @@ import { createBratSvg } from '@ghuts/brat'
 import type { PluginDefinition } from '../../types/bot.js'
 
 const MAX_BRAT_CHARS = 120
-const BRAT_STICKER_SIZE = 512
+export const BRAT_STICKER_SIZE = 512
+export const BRAT_SVG_BLUR = 5.0
+export const BRAT_LOFI_SIZE = 240
+export const BRAT_LOFI_JPEG_QUALITY = 42
+export const BRAT_POST_BLUR = 0.9
 
 export async function renderBratPngBuffer(text: string): Promise<Buffer> {
    // Generate SVG before importing sharp so @ghuts/brat configures FONTCONFIG_FILE first.
    const svg = await createBratSvg({
       text,
       size: BRAT_STICKER_SIZE,
-      layout: 'full'
+      layout: 'full',
+      blur: BRAT_SVG_BLUR
    })
    const { default: sharp } = await import('sharp')
-   return sharp(Buffer.from(svg)).png().toBuffer()
+   const lofiJpeg = await sharp(Buffer.from(svg))
+      .resize(BRAT_LOFI_SIZE, BRAT_LOFI_SIZE, { fit: 'fill' })
+      .jpeg({ quality: BRAT_LOFI_JPEG_QUALITY, chromaSubsampling: '4:2:0' })
+      .toBuffer()
+
+   return sharp(lofiJpeg)
+      .resize(BRAT_STICKER_SIZE, BRAT_STICKER_SIZE, { kernel: 'cubic' })
+      .blur(BRAT_POST_BLUR)
+      .png({ compressionLevel: 9 })
+      .toBuffer()
 }
 
 export const run: PluginDefinition = {

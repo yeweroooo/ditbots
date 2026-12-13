@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { createBratSvg } from '@ghuts/brat'
 import { Utils } from '@neoxr/zapo'
-import { renderBratPngBuffer, run as bratPlugin } from '../src/plugins/converter/brat.js'
+import { BRAT_STICKER_SIZE, renderBratPngBuffer, run as bratPlugin } from '../src/plugins/converter/brat.js'
 import type { PluginContext, ZapoMessage, ZapoSocket } from '../src/types/bot.js'
 
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
@@ -118,4 +119,42 @@ test('brat plugin rejects empty and overly long text without spending limit', as
    assert.ok(longCase.replies[0].includes('120'))
    assert.equal(longCase.stickers.length, 0)
    assert.equal(longCase.getLimitCalls(), 0)
+})
+
+function meanHorizontalDelta(gray: Buffer, width: number, height: number): number {
+   let sum = 0
+   let count = 0
+   for (let y = 0; y < height; y++) {
+      const rowOffset = y * width
+      for (let x = 1; x < width; x++) {
+         sum += Math.abs(gray[rowOffset + x] - gray[rowOffset + x - 1])
+         count++
+      }
+   }
+   return count > 0 ? sum / count : 0
+}
+
+test('renderBratPngBuffer applies softer blur + lo-fi quality while keeping ink visible', async () => {
+   const { default: sharp } = await import('sharp')
+
+   for (const sampleText of ['brat', 'iya dong beb ini teks agak panjang biar multi baris seperti bratgenerator asli']) {
+      const rawSvg = await createBratSvg({ text: sampleText, size: BRAT_STICKER_SIZE, layout: 'full', blur: 0 })
+      const crispRaw = await sharp(Buffer.from(rawSvg)).grayscale().raw().toBuffer()
+      const lofiPng = await renderBratPngBuffer(sampleText)
+      const meta = await sharp(lofiPng).metadata()
+      assert.equal(meta.format, 'png')
+      assert.equal(meta.width, BRAT_STICKER_SIZE)
+      assert.equal(meta.height, BRAT_STICKER_SIZE)
+
+      const lofiGray = await sharp(lofiPng).grayscale().raw().toBuffer()
+      const crispDelta = meanHorizontalDelta(crispRaw, BRAT_STICKER_SIZE, BRAT_STICKER_SIZE)
+      const lofiDelta = meanHorizontalDelta(lofiGray, BRAT_STICKER_SIZE, BRAT_STICKER_SIZE)
+      assert.ok(lofiDelta < crispDelta, `Expected lofiDelta (${lofiDelta}) < crispDelta (${crispDelta})`)
+
+      let darkPixels = 0
+      for (let i = 0; i < lofiGray.length; i++) {
+         if (lofiGray[i] < 160) darkPixels++
+      }
+      assert.ok(darkPixels > 100, `Expected visible dark ink pixels (>100), got ${darkPixels}`)
+   }
 })
