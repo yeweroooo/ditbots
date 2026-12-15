@@ -37,6 +37,7 @@ async function connect(): Promise<void> {
          online: false,
          custom_id: 'ditbots',
          pairing: Config.pairing,
+         create_session: { type: 'sqlite', session: 'ditbots' },
          engines: [store],
          debug: Boolean(Config.debuging)
       },

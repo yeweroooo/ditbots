@@ -40,6 +40,13 @@ declare module '@neoxr/zapo' {
       online?: boolean
       custom_id?: string
       pairing?: BotConfig['pairing']
+      create_session?: {
+         type: 'mongo' | 'postgres' | 'local' | 'mysql' | 'sqlite' | 'redis'
+         session: string
+         config?: Record<string, unknown>
+         number?: string | number
+         owner?: string | number
+      }
       engines?: StoreInstance[]
       debug?: boolean
    }
